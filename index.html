@@ -107,6 +107,8 @@ details ul{margin:0;padding-left:1.2em}
 .lv button{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;background:#fff;border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:12px;padding:10px 12px;min-height:76px;gap:4px}
 .lv button b{font-size:1.1rem}
 .lv button span{font-size:.75rem;color:var(--sub);line-height:1.4}
+.toprint{display:flex;align-items:center;min-height:44px;margin:-5px 0;color:var(--accent-d);text-decoration:none}
+body.playing .toprint{display:none}
 .resume{margin-top:8px;width:100%;background:var(--accent);color:#fff;border:none;border-radius:12px;min-height:58px;font-weight:800;font-size:1rem}
 #gen{flex:1;display:none;align-items:center;justify-content:center;color:var(--sub)}
 /* 終わり・一時停止：ボタンは下側に */
@@ -226,6 +228,7 @@ body.playing .about{display:none}
 <div class="app">
   <header>
     <h1>ナンプレ</h1>
+    <a class="pill toprint" href="/print/">紙に印刷して解く</a>
     <div class="stat hide" id="stat">
       <span id="lvName"></span>
       <b id="time">0:00</b>
@@ -323,88 +326,9 @@ body.playing .about{display:none}
 </footer>
 <div id="overlay"><div class="card" id="card"></div></div>
 
+<!-- 問題を作る部分は印刷のページと共用（gen.js） -->
+<script src="/gen.js"></script>
 <script>
-// ===== 問題づくり（盤を作る→答えが1つのまま数字を抜く→解くのに要る手筋で難しさを判定） =====
-const GEN_SRC = `
-const ALL=0x3FE; // ビット1..9
-const ROW=[],COL=[],BOX=[],PEERS=[],UNITS=[];
-for(let i=0;i<81;i++){ROW[i]=(i/9)|0;COL[i]=i%9;BOX[i]=((ROW[i]/3)|0)*3+((COL[i]/3)|0);}
-for(let u=0;u<9;u++){const r=[],c=[],b=[];for(let i=0;i<81;i++){if(ROW[i]===u)r.push(i);if(COL[i]===u)c.push(i);if(BOX[i]===u)b.push(i);}UNITS.push(r,c,b);}
-for(let i=0;i<81;i++){const s=new Set();for(let j=0;j<81;j++)if(j!==i&&(ROW[i]===ROW[j]||COL[i]===COL[j]||BOX[i]===BOX[j]))s.add(j);PEERS[i]=[...s];}
-const bits=m=>{let n=0;while(m){m&=m-1;n++;}return n;};
-const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}return a;};
-// 解の数を数える（limit で打ち切り）
-function count(g,limit){
-  const r=new Int32Array(9),c=new Int32Array(9),b=new Int32Array(9);g=g.slice();
-  for(let i=0;i<81;i++)if(g[i]){const m=1<<g[i];r[ROW[i]]|=m;c[COL[i]]|=m;b[BOX[i]]|=m;}
-  let n=0;
-  (function go(){
-    if(n>=limit)return;
-    let best=-1,bm=0,bc=10;
-    for(let i=0;i<81;i++)if(!g[i]){const m=ALL&~(r[ROW[i]]|c[COL[i]]|b[BOX[i]]);const k=bits(m);if(k<bc){bc=k;best=i;bm=m;if(k<2)break;}}
-    if(best<0){n++;return;}
-    if(!bc)return;
-    for(let v=1;v<=9;v++)if(bm&(1<<v)){const m=1<<v;g[best]=v;r[ROW[best]]|=m;c[COL[best]]|=m;b[BOX[best]]|=m;go();r[ROW[best]]&=~m;c[COL[best]]&=~m;b[BOX[best]]&=~m;g[best]=0;if(n>=limit)return;}
-  })();
-  return n;
-}
-function full(){
-  const g=new Array(81).fill(0);
-  const r=new Int32Array(9),c=new Int32Array(9),b=new Int32Array(9);
-  (function go(i){
-    if(i===81)return true;
-    const m=ALL&~(r[ROW[i]]|c[COL[i]]|b[BOX[i]]);
-    for(const v of shuffle([1,2,3,4,5,6,7,8,9]))if(m&(1<<v)){const k=1<<v;g[i]=v;r[ROW[i]]|=k;c[COL[i]]|=k;b[BOX[i]]|=k;if(go(i+1))return true;r[ROW[i]]&=~k;c[COL[i]]&=~k;b[BOX[i]]&=~k;}
-    g[i]=0;return false;
-  })(0);
-  return g;
-}
-// 人の手筋で解く。戻り値: 1=単独の数字だけ / 2=ペア・ブロックの絞り込みまで / 3=それでは解けない
-function grade(p){
-  const g=p.slice(),cand=new Array(81).fill(0);
-  for(let i=0;i<81;i++)if(!g[i]){let m=ALL;for(const j of PEERS[i])if(g[j])m&=~(1<<g[j]);cand[i]=m;}
-  const place=(i,v)=>{g[i]=v;cand[i]=0;for(const j of PEERS[i])cand[j]&=~(1<<v);};
-  let level=1;
-  for(;;){
-    let moved=false;
-    for(let i=0;i<81;i++)if(!g[i]&&bits(cand[i])===1){place(i,31-Math.clz32(cand[i]));moved=true;}
-    if(moved)continue;
-    for(const u of UNITS){for(let v=1;v<=9;v++){const k=1<<v;let at=-1,n=0;for(const i of u){if(g[i]===v){n=-9;break;}if(!g[i]&&(cand[i]&k)){n++;at=i;}}if(n===1){place(at,v);moved=true;}}}
-    if(moved)continue;
-    if(g.every(x=>x))return level;
-    // 2段目: ブロック内の候補が1列/1行にそろう（ポインティング・クレーミング）、ネイキッドペア
-    let el=false;
-    for(let ui=0;ui<27;ui++){const u=UNITS[ui];for(let v=1;v<=9;v++){const k=1<<v;const cs=u.filter(i=>!g[i]&&(cand[i]&k));if(cs.length<2)continue;
-      for(const key of [ROW,COL,BOX]){if(key===(ui%3===0?ROW:ui%3===1?COL:BOX))continue;const t=key[cs[0]];if(cs.every(i=>key[i]===t)){for(let j=0;j<81;j++)if(!g[j]&&key[j]===t&&!cs.includes(j)&&(cand[j]&k)){cand[j]&=~k;el=true;}}}}}
-    for(const u of UNITS){const pr=u.filter(i=>!g[i]&&bits(cand[i])===2);for(let a=0;a<pr.length;a++)for(let b2=a+1;b2<pr.length;b2++)if(cand[pr[a]]===cand[pr[b2]]){const m=cand[pr[a]];for(const j of u)if(!g[j]&&j!==pr[a]&&j!==pr[b2]&&(cand[j]&m)){cand[j]&=~m;el=true;}}}
-    if(el){level=2;continue;}
-    return 3;
-  }
-}
-const SPEC={easy:{min:36,max:40,want:1},normal:{min:28,max:32,want:1},hard:{min:22,max:27,want:2},oni:{min:17,max:26,want:3}};
-function make(lv){
-  const s=SPEC[lv],t0=Date.now();let fallback=null;
-  for(let tries=0;tries<200;tries++){
-    const sol=full(),p=sol.slice();
-    const order=shuffle([...Array(41).keys()]); // 点対称に2マスずつ抜く
-    const target=s.min+((Math.random()*(s.max-s.min+1))|0);
-    let clues=81;
-    for(const i of order){
-      if(clues<=target)break;
-      const j=80-i,a=p[i],b=p[j];
-      p[i]=0;p[j]=0;
-      const ok=count(p,2)===1&&(s.want===3||grade(p)<=s.want);
-      if(ok)clues-=(i===j?1:2);else{p[i]=a;p[j]=b;}
-    }
-    const lvl=grade(p);
-    if(lvl===s.want||(s.want===1&&lvl===1)){return {puzzle:p,solution:sol,level:lvl};}
-    if(lvl>=2&&s.want===3&&!fallback)fallback={puzzle:p.slice(),solution:sol,level:lvl};
-    if(Date.now()-t0>4000&&fallback)return fallback;
-  }
-  return fallback;
-}
-onmessage=e=>{const d=e.data;if(d&&d.seed){let a=d.seed>>>0;Math.random=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};postMessage(make(d.lv));}else postMessage(make(d));};
-`;
 // 本の紹介（Amazonアソシエイト・2026-11-04）。2026-12-17 楽天マガジン（初回申込1件380円・楽天アフィリの公式ページで確認・リンクは楽天アフィリの「リンク作成」で作成）を追加。クリアの後だけ・ボタンの下に余白をあけて置く
 const BOOK=`<div class="bk1"><p class="bk1-pr"><span>PR</span>Amazon・楽天のリンクです。Amazonのアソシエイトとして、web忍者の砦は適格販売により収入を得ています。</p><a class="bk1-a" href="https://www.amazon.co.jp/dp/B00OQ1IQ1Y?tag=kkp15-22" target="_blank" rel="nofollow sponsored noopener" onclick="if(window.gtag)gtag('event','aff_amazon_book')">紙のナンプレも解くなら『ナンプレ150 初級編』（中経の文庫）</a><p class="bk1-ku">この本は読み放題で読めます（30日の無料体験あり・初めての人だけ）。<a href="https://www.amazon.co.jp/kindle-dbs/hz/signup?tag=kkp15-22" target="_blank" rel="nofollow sponsored noopener" onclick="if(window.gtag)gtag('event','aff_amazon_ku')">Kindle+（旧 Kindle Unlimited）の無料体験</a></p><p class="bk1-ku">通勤中に目を休めたい日は、本を耳で聴く方法も（初めての人だけ）。<a href="https://www.amazon.co.jp/b/ref=adbl_JP_as_0068?ie=UTF8&amp;node=7471076051&amp;tag=kkp15-22" target="_blank" rel="nofollow sponsored noopener" onclick="if(window.gtag)gtag('event','aff_amazon_audible')">Audibleの無料体験</a></p><p class="bk1-ku">ナンプレのあとに雑誌も読むなら、雑誌の読み放題（初めて申し込む人が対象・料金は申し込みページで）。<a href="https://hb.afl.rakuten.co.jp/hsc/5b081386.0933e26f.1c517f96.8a2b2072/?link_type=pict&amp;ut=eyJwYWdlIjoic2hvcCIsInR5cGUiOiJwaWN0IiwiY29sIjoxLCJjYXQiOjEsImJhbiI6MjMwMjg5NywiYW1wIjpmYWxzZX0%3D" target="_blank" rel="nofollow sponsored noopener" data-store="rakuten" data-item="rakuten_magazine" onclick="if(window.gtag)gtag('event','af_click',{program:'rakuten_magazine',from:'nanpure'})">楽天マガジンを見る</a></p></div>`;
 const AD=`<div class="kkp-ad"><div class="kkp-ad-label">広告</div><ins class="adsbygoogle" style="display:block" data-ad-client="ca-pub-1298304917726270" data-ad-slot="2937937957" data-full-width-responsive="false"></ins></div>`;
@@ -426,21 +350,9 @@ function preloadPet(){
 // 記録：難しさごとのクリア回数・ヒントなしの回数・集めた絵
 function stats(){try{const o=JSON.parse(localStorage.getItem(KEY+'-stats')||'{}');return {clears:o.clears||{},nohint:o.nohint||{},pets:o.pets||[],day:o.day||{},nextPet:o.nextPet||''};}catch(_){return {clears:{},nohint:{},pets:[],day:{}};}}
 // 今日の1問：日付から問題を決める（みんな同じ問題）。続けて解いた日数を数える
-const TODAY_LV='normal';
 function ymd(d=new Date()){return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-function daySeed(t){let h=2166136261;for(const c of 'nanpure'+t){h^=c.charCodeAt(0);h=Math.imul(h,16777619);}return h>>>0||1;}
 function streakNow(day){if(!day.last)return 0;const y=new Date();y.setDate(y.getDate()-1);return day.last===ymd()||day.last===ymd(y)?day.streak:0;}
 function saveStats(o){if(REC)return;try{localStorage.setItem(KEY+'-stats',JSON.stringify(o));}catch(_){}}
-let worker=null;
-try{worker=new Worker(URL.createObjectURL(new Blob([GEN_SRC],{type:'text/javascript'})));}catch(_){}
-function generate(lv,seed){
-  return new Promise(res=>{
-    if(worker){worker.onmessage=e=>res(e.data);worker.postMessage(seed?{lv,seed}:lv);return;}
-    // Worker が使えないときは同じ処理をその場で動かす
-    let out;const h=new Function('postMessage',GEN_SRC.replace(/^onmessage=/m,'const _h=')+';return _h;')(v=>{out=v;});
-    setTimeout(()=>{h({data:seed?{lv,seed}:lv});res(out);},30);
-  });
-}
 
 // ===== 画面 =====
 const LV={easy:{name:'かんたん',desc:'数字が多め。<br>ひと駅で1問'},normal:{name:'ふつう',desc:'じっくり5〜15分'},hard:{name:'むずかしい',desc:'候補の絞り込みが要る'},oni:{name:'鬼',desc:'メモ必須。<br>長い移動に'}};
