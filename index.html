@@ -24,7 +24,7 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://nanpure.kkpwebninja.com/ogp.png?d=20261031">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebApplication","image":"https://nanpure.kkpwebninja.com/ogp.png","name":"ナンプレ","url":"https://nanpure.kkpwebninja.com/","description":"解くとかわいい動物の写真が図鑑に集まるナンプレ。難しさを4段階から選ぶと、答えが1つに決まるナンプレ（数独）をその場で作って遊べる無料のWebアプリ。メモ・ひとつ戻す・ヒント・途中保存つき。","applicationCategory":"GameApplication","operatingSystem":"Web","dateModified":"2026-11-29","inLanguage":"ja","offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"author":{"@type":"Organization","name":"web忍者の砦"}}
+{"@context":"https://schema.org","@type":"WebApplication","image":"https://nanpure.kkpwebninja.com/ogp.png","name":"ナンプレ","url":"https://nanpure.kkpwebninja.com/","description":"解くとかわいい動物の写真が図鑑に集まるナンプレ。難しさを4段階から選ぶと、答えが1つに決まるナンプレ（数独）をその場で作って遊べる無料のWebアプリ。メモ・ひとつ戻す・ヒント・途中保存つき。","applicationCategory":"GameApplication","operatingSystem":"Web","dateModified":"2026-12-26","inLanguage":"ja","offers":{"@type":"Offer","price":"0","priceCurrency":"JPY"},"author":{"@type":"Organization","name":"web忍者の砦"}}
 </script>
 <script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}if(/(^|\.)kkpwebninja\.com$/.test(location.hostname)){var gs=document.createElement('script');gs.async=true;gs.src='https://www.googletagmanager.com/gtag/js?id=G-2LM85GJN0L';document.head.appendChild(gs);gtag('js',new Date());gtag('config','G-2LM85GJN0L');}</script>
 <!-- 共通部品 D4（kkp-kit を kit/ にコピーしたもの。中は手で直さず kkp-kit 側で直して sync.sh）。録画モード（?rec=1）の判定のため広告より前に読む -->
@@ -102,6 +102,9 @@ details ul{margin:0;padding-left:1.2em}
 .mini i.bb{border-bottom:2px solid var(--bold)}
 .mini i:nth-last-child(-n+9){border-bottom:none}
 @media (max-height:560px){.deco{display:none}}
+/* 空きが少ないと飾りの盤が点のように縮むので、その時は出さない */
+.deco{container-type:size}
+@container (max-height:70px){.mini{display:none}}
 .extra{margin-top:auto}
 .lv{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .lv button{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;background:#fff;border:1px solid var(--line);border-left:6px solid var(--accent);border-radius:12px;padding:10px 12px;min-height:76px;gap:4px}
@@ -314,7 +317,7 @@ body.playing .about{display:none}
 
 <!-- WEBNINJA_UNIFIED_FOOTER -->
 <footer style="text-align:center;padding:2rem 1rem 2.5rem;font-size:.875rem;color:#5f6b7a;line-height:2;border-top:1px solid #f0e6d2;background:#fffcf7;">
-  <div class="kkp-upd" style="font-size:.75rem;color:#6f6556">最終更新：<time datetime="2026-11-29">2026年11月29日</time></div>
+  <div class="kkp-upd" style="font-size:.75rem;color:#6f6556">最終更新：<time datetime="2026-12-26">2026年12月26日</time></div>
   <div style="font-weight:800;color:#6e5530;font-size:.875rem;margin-bottom:0.4rem;">web忍者の砦</div>
   <div class="kkp-anshin">会員登録なし・メールやパスワードの入力欄なし｜<a href="https://privacypolicy.kkpwebninja.com/#nyuryoku" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;display:inline-block;padding:10px 2px;">入力した内容の扱い</a></div>
   <div>
